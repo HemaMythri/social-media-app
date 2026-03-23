@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Social Media App</title>
+</head>
+
+<body style="font-family: Arial; text-align: center; background:#f5f5f5">
+
+<h2>Social Media Platform</h2>
+
+<input id="username" placeholder="Enter username">
+<button onclick="login()">Login</button>
+
+<br><br>
+
+<textarea id="text" placeholder="What's on your mind?"></textarea><br>
+<button onclick="createPost()">Post</button>
+<button onclick="loadTrending()">🔥 Trending</button>
+
+<p id="notification" style="color:red; font-weight:bold;"></p>
+
+<hr>
+
+<div id="posts"></div>
+
+<h3>🔥 Trending</h3>
+<div id="trending"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+const socket = io();
+
+function login() {
+  const username = document.getElementById("username").value;
+  socket.emit("login", username);
+}
+
+function createPost() {
+  const user = document.getElementById("username").value;
+  const text = document.getElementById("text").value;
+
+  if (!user || !text) return alert("Enter data");
+
+  socket.emit("createPost", { user, text });
+
+  document.getElementById("text").value = "";
+}
+
+function likePost(id) {
+  socket.emit("likePost", id);
+}
+
+function deletePost(id) {
+  socket.emit("deletePost", id);
+}
+
+function addComment(id) {
+  const text = document.getElementById("c-" + id).value;
+  const user = document.getElementById("username").value;
+
+  socket.emit("addComment", { id, user, text });
+}
+
+function followUser(user) {
+  socket.emit("followUser", user);
+}
+
+function loadTrending() {
+  socket.emit("getPosts");
+}
+
+socket.on("loadPosts", (posts) => {
+  const div = document.getElementById("posts");
+
+  div.innerHTML = posts.map(p => `
+    <div style="background:white;padding:15px;margin:15px;border-radius:10px;width:300px;margin:auto">
+      <b>${p.user}</b><br>
+      ${p.text}<br><br>
+
+      👍 ${p.likes}
+      <button onclick="likePost('${p._id}')">Like</button>
+      <button onclick="deletePost('${p._id}')">Delete</button>
+      <button onclick="followUser('${p.user}')">Follow</button>
+
+      <br><br>
+
+      <input id="c-${p._id}" placeholder="Comment">
+      <button onclick="addComment('${p._id}')">Comment</button>
+
+      <div>
+        ${p.comments.map(c => `<p><b>${c.user}:</b> ${c.text}</p>`).join("")}
+      </div>
+    </div>
+  `).join("");
+});
+
+socket.on("trendingPosts", (posts) => {
+  const div = document.getElementById("trending");
+
+  div.innerHTML = posts.map(p => `
+    <div style="background:#fff3cd;padding:10px;margin:10px;border-radius:10px;width:250px;margin:auto">
+      <b>${p.user}</b><br>
+      ${p.text}<br>
+      ❤️ ${p.likes}
+    </div>
+  `).join("");
+});
+
+socket.on("notification", (msg) => {
+  document.getElementById("notification").innerText = msg;
+});
+
+// Load posts when page loads
+socket.emit("getPosts");
+</script>
+
+</body>
+</html>
